@@ -173,7 +173,45 @@ void lsh_loop(void) {
     } while (status);
 }
 
+void lsh_run_config(void) {
+    char *home = getenv("HOME");
+    if (home == NULL) {
+        fprintf(stderr, "lsh: warning: HOME not set, skipping .lshrc\n");
+        return;
+    }
+
+    char filepath[1024];
+    snprintf(filepath, sizeof(filepath), "%s/.lshrc", home);
+
+    FILE *fp = fopen(filepath, "r");
+    if (fp == NULL) {
+        return;
+    }
+
+    char *line = NULL;
+    size_t len = 0;
+    ssize_t nread;
+
+    while ((nread = getline(&line, &len, fp)) != -1) {
+        if (nread > 0 && line[nread - 1] == '\n') {
+            line[nread - 1] = '\0';
+        }
+
+        char *trimmed = line;
+        while (*trimmed == ' ' || *trimmed == '\t') trimmed++;
+        if (*trimmed == '\0' || *trimmed == '#') continue;
+
+        char **args = lsh_split_line(trimmed);
+        lsh_execute(args);
+        free(args);
+    }
+
+    free(line);
+    fclose(fp);
+}
+
 int main(int argc, char **argv) {
+    lsh_run_config();
     lsh_loop();
 
     return EXIT_SUCCESS;
